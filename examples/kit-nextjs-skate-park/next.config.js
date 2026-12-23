@@ -3,6 +3,33 @@ const path = require('path');
 const typeValue = process.env.SITE_STYLE_TYPE;
 console.log('in next.config.js: ', typeValue);
 
+// 本番環境（Vercel Production）のみセキュリティヘッダーを適用
+// ENABLE_SECURITY_HEADERS=true を設定すると、Preview 等でも強制的に有効化できる
+const applySecurityHeaders =
+  process.env.VERCEL_ENV === 'production' || process.env.ENABLE_SECURITY_HEADERS === 'true';
+
+// --- Security headers (SecurityScorecard 指摘対応) ---
+const cspDirectives = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://api.mapbox.com https://static.addtoany.com",
+  "style-src 'self' 'unsafe-inline' https://api.mapbox.com https://fonts.googleapis.com",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "connect-src 'self' https://*.mapbox.com https://*.google-analytics.com https://*.googletagmanager.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
+const securityHeaders = [
+  // includeSubDomains は SBG様の判断後に有効化
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  // 観察期間後に 'Content-Security-Policy' へキー名を変更
+  { key: 'Content-Security-Policy-Report-Only', value: cspDirectives },
+];
+
 /**
  * @type {import('next').NextConfig}
  */
@@ -14,7 +41,7 @@ const nextConfig = {
   // Enable Turbopack file system caching for faster dev startup (beta)
   // See: https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack
   // experimental: {
-  //   turbopackFileSystemCacheForDev: true,
+  // turbopackFileSystemCacheForDev: true,
   // },
 
   i18n: {
@@ -69,14 +96,14 @@ const nextConfig = {
           'https://edge.sitecorecloud.io/sitecoresaa6daf-xmcdemo20253162-test6f9c-330c/media/:path*',
       },
       // {
-      //   source: '/en-global/:path*',
-      //   destination: '/en-001/:path*',
-      //   locale: false,
+      // source: '/en-global/:path*',
+      // destination: '/en-001/:path*',
+      // locale: false,
       // },
       // // ★ data 用（重要：locale=en はそのまま）
       // {
-      //   source: '/_next/data/:buildId/en/en-global/:path*.json',
-      //   destination: '/_next/data/:buildId/en/en-001/:path*.json',
+      // source: '/_next/data/:buildId/en/en-global/:path*.json',
+      // destination: '/_next/data/:buildId/en/en-001/:path*.json',
       // },
       // healthz check
       {
@@ -106,6 +133,8 @@ const nextConfig = {
 
   async headers() {
     return [
+      // Security headers: 本番のみ適用（個別設定より先に定義）
+      ...(applySecurityHeaders ? [{ source: '/:path*', headers: securityHeaders }] : []),
       {
         source: '/about',
         headers: [
